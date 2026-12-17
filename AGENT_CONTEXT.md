@@ -32,17 +32,17 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
 
 ## 3. Current Phase & Progress Checklist
 
-**Current Phase:** Phase 1 — Foundation, Structure & Context Setup (Complete)
+**Current Phase:** Phase 2 — Core Backend, Database, Auth & Immutable Audit Trail (Complete)
 
 - [x] **Phase 1: Foundation, Structure & Context Setup**
   - Git repository initialized on `main` and linked to `origin`
   - Directory skeleton (`backend/app/*`, `backend/tests/`, `frontend/`, `docs/`)
   - `AGENT_CONTEXT.md`, `docker-compose.yml`, `.env.example`, `.gitignore`, `README.md`
-- [ ] **Phase 2: Core Backend, Database, Auth & Immutable Audit Trail**
-  - FastAPI application bootstrap, config management, health checks
-  - SQLAlchemy async engine, Alembic migrations, base models
-  - Actor identity model (Human & Agent principals), API keys / JWT auth, RBAC permissions
-  - Append-only `audit_logs` table and middleware/service enforcement
+- [x] **Phase 2: Core Backend, Database, Auth & Immutable Audit Trail**
+  - FastAPI application bootstrap (`app/main.py`), `pydantic-settings` config, `/health` & `/api/v1/whoami`
+  - SQLAlchemy 2.x engine + `SessionLocal` + `get_db`, Redis helper, Alembic setup & initial migration
+  - Core models (`User`, `Agent`, `Project`, `Task`, `AuditLog`) with append-only `AuditLog` ORM guards
+  - Unified `Actor` model, human JWT + agent API key (`op_agent_*`) dual-identity auth (`get_current_actor`) and `require_scope` RBAC enforcement
 - [ ] **Phase 3: Business Domain Models, Structured APIs & Tool Registry**
   - Core business entities (workspaces/tenants, tasks, records, policies)
   - Structured OpenAPI endpoints & typed tool registry
@@ -98,6 +98,12 @@ OperantOS/
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-17 — Phase 2 Completed (Backend Foundation, Data Layer & Dual-Identity Auth):**
+  - Added `backend/requirements.txt` and core infrastructure (`config.py`, `database.py` with `SessionLocal`/`Base`/`get_db`, `redis_client.py`).
+  - Implemented SQLAlchemy 2.x models in `backend/app/models/`: `User`, `Agent`, `Project`, `Task`, and append-only `AuditLog` (with `before_update`/`before_delete` immutability guards).
+  - Implemented `backend/app/core/security.py` (bcrypt password hashing via `pwdlib`, JWT tokens, `op_agent_` API key generation + SHA-256 hashing, unified `Actor` dataclass with scope matching) and `backend/app/api/deps.py` (`get_current_actor`, `require_scope`).
+  - Initialized Alembic (`backend/alembic.ini`, `backend/alembic/env.py`) and created initial migration `20261217_0001` for all 5 tables.
+  - Added `backend/app/main.py` (`OperantOS API` v0.1.0, graceful `/health`, protected `/api/v1/whoami`) and verified with 6 passing tests in `backend/tests/test_phase2_auth_and_health.py` plus Alembic offline SQL and temporary SQLite `upgrade`/`check`/`downgrade` verification.
 - **2026-12-17 — Phase 1 Initialized:**
   - Initialized Git repository on branch `main` with remote `https://github.com/haseebcs6687/OperantOS.git`.
   - Created directory structure across `backend/app/` (`api`, `core`, `models`, `schemas`, `services`, `workflows`, `agents`), `backend/tests/`, `frontend/`, and `docs/`.
