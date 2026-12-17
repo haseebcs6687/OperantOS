@@ -32,7 +32,7 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
 
 ## 3. Current Phase & Progress Checklist
 
-**Current Phase:** Phase 3 — Core REST APIs, Audit Trail Service & Machine-Readable Tool Registry (Complete)
+**Current Phase:** Phase 4 — Resumable Workflow Engine (LangGraph), Human-in-the-Loop Approvals & Redis Events (Complete)
 
 - [x] **Phase 1: Foundation, Structure & Context Setup**
   - Git repository initialized on `main` and linked to `origin`
@@ -48,9 +48,11 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
   - Pydantic v2 schemas (`auth`, `agent`, `project`, `task`, `audit_log`, `tool`)
   - `/api/v1` routers (`auth`, `agents`, `projects`, `tasks`, `audit-logs`, `tools`) mounted via `api_router`
   - Machine-readable `TOOL_REGISTRY` (`GET /api/v1/tools`, `POST /api/v1/tools/{tool_name}/execute`) executing on the same DB state with scope checks and audit logging
-- [ ] **Phase 4: Resumable Workflows & Human-in-the-Loop (HITL) Approvals**
-  - LangGraph workflow orchestration backed by PostgreSQL persistence
-  - Approval request queue, pause/resume lifecycle, escalation policies
+- [x] **Phase 4: Resumable Workflows & Human-in-the-Loop (HITL) Approvals**
+  - LangGraph (`StateGraph`) resumable workflow engine (`backend/app/workflows/engine.py`) with DB-persisted `state_json` checkpoints (`task_execution_with_approval`, `project_launch_review`)
+  - `WorkflowRun` & `ApprovalRequest` models + Alembic migration `20261217_0002`
+  - Graceful Redis PubSub/list event service (`event_service.py`) + `/api/v1/events/recent`
+  - Workflow & human-only approval routers (`/api/v1/workflows/runs`, `/api/v1/approvals/{id}/decide`) + `trigger_workflow` & `list_approvals` tools
 - [ ] **Phase 5: Agent Runtime & Policy Guardrails**
   - Agent execution sandbox, scoped tool bindings, budget/rate limits
   - End-to-end integration tests for human + agent workflows
@@ -99,6 +101,13 @@ OperantOS/
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-17 — Phase 4 Completed (Resumable LangGraph Workflows, HITL Approval Gate & Redis Events):**
+  - Added `langgraph` (`1.3.4`) to `backend/requirements.txt` and installed in `backend/.venv`.
+  - Added `WorkflowRun` and `ApprovalRequest` SQLAlchemy models (`backend/app/models/workflow_run.py`, `approval_request.py`) and Alembic migration `20261217_0002_phase4_workflows_and_approvals.py` (verified via offline Postgres DDL + SQLite `upgrade`/`check`/`downgrade`).
+  - Implemented `backend/app/services/event_service.py` publishing structured JSON events to `operantos:events` and `operantos:recent_events` in Redis with graceful fallback when Redis is offline.
+  - Implemented `backend/app/workflows/engine.py` using LangGraph `StateGraph` (`validate_input` -> `prepare_execution` -> `approval_gate` -> `execute_action` / `handle_rejection`) with `start_workflow` and `resume_workflow` backed by persisted `state_json`.
+  - Added `workflow.py` and `approval.py` schemas, `/api/v1/workflows/*`, `/api/v1/events/recent`, and human-only `/api/v1/approvals/*` endpoints, plus registered `trigger_workflow` and `list_approvals` in `tool_registry.py`.
+  - Added `backend/tests/test_phase4_workflows_and_approvals.py` and verified all 12 tests passing across Phases 2–4.
 - **2026-12-17 — Phase 3 Completed (Core REST APIs, Audit Service & Tool Registry):**
   - Added `backend/app/services/audit_service.py` (`record_audit_log`, `list_audit_logs`), `project_service.py`, and `task_service.py` so REST endpoints and agent tools share the same business logic and DB state.
   - Added Pydantic schemas in `backend/app/schemas/` (`auth.py`, `agent.py`, `project.py`, `task.py`, `audit_log.py`, `tool.py`).

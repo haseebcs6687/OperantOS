@@ -4,7 +4,16 @@ from typing import Any
 from fastapi import APIRouter, Depends
 
 from app.api.deps import get_current_actor
-from app.api.v1 import agents, audit_logs, auth, projects, tasks, tools
+from app.api.v1 import (
+    agents,
+    approvals,
+    audit_logs,
+    auth,
+    projects,
+    tasks,
+    tools,
+    workflows,
+)
 from app.core.security import Actor
 
 api_router = APIRouter()
@@ -24,3 +33,5 @@ api_router.include_router(projects.router)
 api_router.include_router(tasks.router)
 api_router.include_router(audit_logs.router)
 api_router.include_router(tools.router)
+api_router.include_router(workflows.router)
+api_router.include_router(approvals.router)

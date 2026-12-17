@@ -332,6 +332,8 @@ def test_tool_registry_discovery_and_execution(
         "create_task",
         "update_task_status",
         "get_audit_logs",
+        "trigger_workflow",
+        "list_approvals",
     }
     assert tools_map["create_project"]["authorized"] is True
     assert tools_map["get_audit_logs"]["authorized"] is False

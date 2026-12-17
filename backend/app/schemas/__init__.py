@@ -4,6 +4,11 @@ from app.schemas.agent import (
     AgentResponse,
     AgentUpdateRequest,
 )
+from app.schemas.approval import (
+    ApprovalDecisionRequest,
+    ApprovalDecisionResponse,
+    ApprovalRequestResponse,
+)
 from app.schemas.audit_log import AuditLogListResponse, AuditLogResponse
 from app.schemas.auth import (
     TokenResponse,
@@ -28,6 +33,12 @@ from app.schemas.tool import (
     ToolExecuteResponse,
     ToolListResponse,
 )
+from app.schemas.workflow import (
+    EventListResponse,
+    EventResponse,
+    WorkflowRunCreateRequest,
+    WorkflowRunResponse,
+)
 
 __all__ = [
     "UserRegisterRequest",
@@ -51,4 +62,11 @@ __all__ = [
     "ToolListResponse",
     "ToolExecuteRequest",
     "ToolExecuteResponse",
+    "WorkflowRunCreateRequest",
+    "WorkflowRunResponse",
+    "EventResponse",
+    "EventListResponse",
+    "ApprovalRequestResponse",
+    "ApprovalDecisionRequest",
+    "ApprovalDecisionResponse",
 ]

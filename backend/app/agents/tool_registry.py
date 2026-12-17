@@ -8,9 +8,11 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.security import Actor
+from app.models.approval_request import ApprovalRequest, ApprovalStatus
 from app.models.audit_log import AuditActorType, AuditStatus
 from app.models.project import ProjectStatus
 from app.models.task import TaskStatus
+from app.schemas.approval import ApprovalRequestResponse
 from app.schemas.audit_log import AuditLogListResponse, AuditLogResponse
 from app.schemas.project import ProjectCreateRequest, ProjectResponse
 from app.schemas.task import (
@@ -20,7 +22,9 @@ from app.schemas.task import (
     TaskUpdateRequest,
 )
 from app.schemas.tool import ToolDefinitionResponse, ToolExecuteResponse
+from app.schemas.workflow import WorkflowRunCreateRequest, WorkflowRunResponse
 from app.services import audit_service, project_service, task_service
+from app.workflows import engine as workflow_engine
 
 
 class ListProjectsInput(BaseModel):
@@ -41,6 +45,12 @@ class GetAuditLogsInput(BaseModel):
     resource_type: str | None = None
     action: str | None = None
     status: AuditStatus | None = None
+    limit: int = Field(default=50, ge=1, le=200)
+    offset: int = Field(default=0, ge=0)
+
+
+class ListApprovalsInput(BaseModel):
+    status: ApprovalStatus | None = None
     limit: int = Field(default=50, ge=1, le=200)
     offset: int = Field(default=0, ge=0)
 
@@ -156,6 +166,31 @@ def _handle_get_audit_logs(
     return response.model_dump(mode="json")
 
 
+def _handle_trigger_workflow(
+    db: Session, actor: Actor, args: WorkflowRunCreateRequest
+) -> dict[str, Any]:
+    run = workflow_engine.start_workflow(db, actor, args)
+    return WorkflowRunResponse.model_validate(run).model_dump(mode="json")
+
+
+def _handle_list_approvals(
+    db: Session, _actor: Actor, args: ListApprovalsInput
+) -> list[dict[str, Any]]:
+    query = db.query(ApprovalRequest)
+    if args.status is not None:
+        query = query.filter(ApprovalRequest.status == args.status.value)
+    approvals = (
+        query.order_by(ApprovalRequest.created_at.desc())
+        .offset(args.offset)
+        .limit(args.limit)
+        .all()
+    )
+    return [
+        ApprovalRequestResponse.model_validate(item).model_dump(mode="json")
+        for item in approvals
+    ]
+
+
 TOOL_REGISTRY: dict[str, ToolDefinition] = {
     "list_projects": ToolDefinition(
         name="list_projects",
@@ -210,6 +245,24 @@ TOOL_REGISTRY: dict[str, ToolDefinition] = {
         endpoint="/api/v1/audit-logs",
         input_model=GetAuditLogsInput,
         handler=_handle_get_audit_logs,
+    ),
+    "trigger_workflow": ToolDefinition(
+        name="trigger_workflow",
+        description="Start a resumable workflow run (e.g., task_execution_with_approval) that pauses at HITL approval when required.",
+        required_scope="workflows:trigger",
+        http_method="POST",
+        endpoint="/api/v1/workflows/runs",
+        input_model=WorkflowRunCreateRequest,
+        handler=_handle_trigger_workflow,
+    ),
+    "list_approvals": ToolDefinition(
+        name="list_approvals",
+        description="List human-in-the-loop approval requests with optional status filter.",
+        required_scope="approvals:read",
+        http_method="GET",
+        endpoint="/api/v1/approvals",
+        input_model=ListApprovalsInput,
+        handler=_handle_list_approvals,
     ),
 }
 
