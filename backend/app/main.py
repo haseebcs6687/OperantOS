@@ -1,13 +1,11 @@
-from dataclasses import asdict
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 
-from app.api.deps import get_current_actor
+from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import check_db_connection
 from app.core.redis_client import ping_redis
-from app.core.security import Actor
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -36,9 +34,4 @@ def health_check() -> dict[str, Any]:
     }
 
 
-@app.get(f"{settings.API_V1_PREFIX}/whoami", tags=["auth"])
-def whoami(actor: Actor = Depends(get_current_actor)) -> dict[str, Any]:
-    """Return the authenticated human or agent identity."""
-    data = asdict(actor)
-    data["id"] = str(actor.id)
-    return data
+app.include_router(api_router, prefix=settings.API_V1_PREFIX)

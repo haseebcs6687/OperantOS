@@ -32,7 +32,7 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
 
 ## 3. Current Phase & Progress Checklist
 
-**Current Phase:** Phase 2 — Core Backend, Database, Auth & Immutable Audit Trail (Complete)
+**Current Phase:** Phase 3 — Core REST APIs, Audit Trail Service & Machine-Readable Tool Registry (Complete)
 
 - [x] **Phase 1: Foundation, Structure & Context Setup**
   - Git repository initialized on `main` and linked to `origin`
@@ -43,10 +43,11 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
   - SQLAlchemy 2.x engine + `SessionLocal` + `get_db`, Redis helper, Alembic setup & initial migration
   - Core models (`User`, `Agent`, `Project`, `Task`, `AuditLog`) with append-only `AuditLog` ORM guards
   - Unified `Actor` model, human JWT + agent API key (`op_agent_*`) dual-identity auth (`get_current_actor`) and `require_scope` RBAC enforcement
-- [ ] **Phase 3: Business Domain Models, Structured APIs & Tool Registry**
-  - Core business entities (workspaces/tenants, tasks, records, policies)
-  - Structured OpenAPI endpoints & typed tool registry
-  - MCP server / adapter exposing authorized tools
+- [x] **Phase 3: Core REST APIs, Audit Trail Service & Machine-Readable Tool Registry**
+  - Reusable `audit_service` (`record_audit_log`, `list_audit_logs`) and shared `project_service` / `task_service`
+  - Pydantic v2 schemas (`auth`, `agent`, `project`, `task`, `audit_log`, `tool`)
+  - `/api/v1` routers (`auth`, `agents`, `projects`, `tasks`, `audit-logs`, `tools`) mounted via `api_router`
+  - Machine-readable `TOOL_REGISTRY` (`GET /api/v1/tools`, `POST /api/v1/tools/{tool_name}/execute`) executing on the same DB state with scope checks and audit logging
 - [ ] **Phase 4: Resumable Workflows & Human-in-the-Loop (HITL) Approvals**
   - LangGraph workflow orchestration backed by PostgreSQL persistence
   - Approval request queue, pause/resume lifecycle, escalation policies
@@ -98,6 +99,12 @@ OperantOS/
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-17 — Phase 3 Completed (Core REST APIs, Audit Service & Tool Registry):**
+  - Added `backend/app/services/audit_service.py` (`record_audit_log`, `list_audit_logs`), `project_service.py`, and `task_service.py` so REST endpoints and agent tools share the same business logic and DB state.
+  - Added Pydantic schemas in `backend/app/schemas/` (`auth.py`, `agent.py`, `project.py`, `task.py`, `audit_log.py`, `tool.py`).
+  - Added `/api/v1` routers in `backend/app/api/v1/` (`auth.py`, `agents.py`, `projects.py`, `tasks.py`, `audit_logs.py`, `tools.py`, `router.py`) and mounted `api_router` in `backend/app/main.py`.
+  - Implemented `backend/app/agents/tool_registry.py` exposing `list_projects`, `create_project`, `list_tasks`, `create_task`, `update_task_status`, and `get_audit_logs` via `GET /api/v1/tools` and `POST /api/v1/tools/{tool_name}/execute`.
+  - Added `backend/tests/test_phase3_apis_and_tools.py` and verified full suite (`9 passed` across Phase 2 + Phase 3).
 - **2026-12-17 — Phase 2 Completed (Backend Foundation, Data Layer & Dual-Identity Auth):**
   - Added `backend/requirements.txt` and core infrastructure (`config.py`, `database.py` with `SessionLocal`/`Base`/`get_db`, `redis_client.py`).
   - Implemented SQLAlchemy 2.x models in `backend/app/models/`: `User`, `Agent`, `Project`, `Task`, and append-only `AuditLog` (with `before_update`/`before_delete` immutability guards).
