@@ -1,77 +1,121 @@
 # OperantOS
 
-**An Agent-Native Business Operating System** where both humans and authorized AI agents operate the same underlying system through structured APIs, typed tools, resumable workflows, human-in-the-loop approvals, and an immutable audit trail.
+**An Agent-Native Business Operating System** where both humans and authorized AI agents operate the same underlying system through structured REST APIs, machine-readable tools, resumable LangGraph workflows, human-in-the-loop (HITL) approvals, and an immutable audit trail.
 
 ---
 
-## Core Principles
+## Core Highlights
 
-- **Unified Control Plane:** Humans and AI agents invoke the exact same authenticated APIs and domain services—no separate "bot backdoors."
-- **Identity & Least-Privilege Authorization:** Every human and agent principal is authenticated and permission-checked on every action.
-- **Human-in-the-Loop (HITL) Governance:** Sensitive or policy-gated operations pause cleanly and require explicit human approval before execution resumes.
-- **Resumable Workflows:** Long-running processes persist state via LangGraph + PostgreSQL so executions survive restarts and await external decisions safely.
-- **Immutable Audit Trail:** Every tool call, API mutation, workflow transition, and approval decision is recorded in an append-only audit log.
-
----
-
-## Planned Architecture & Tech Stack
-
-- **Backend API:** FastAPI + Pydantic (OpenAPI-first)
-- **Persistence & Audit Store:** PostgreSQL 16 + SQLAlchemy (async)
-- **Caching & Event State:** Redis 7
-- **Workflow & Agent Orchestration:** LangGraph + OpenAPI / MCP tool interfaces
-- **Frontend (Upcoming):** Operator dashboard for workflow monitoring, approval queues, and audit inspection (`frontend/`)
+- **Unified Dual-Identity Control Plane:** Humans (`Authorization: Bearer <jwt>`) and AI agents (`X-Agent-API-Key: op_agent_...`) resolve to a single `Actor` identity and share the exact same domain services and PostgreSQL state.
+- **Least-Privilege Scope Enforcement:** Every endpoint and tool validates RBAC/scopes (`require_scope`) before performing side effects; agent keys are SHA-256 hashed at rest and shown only once at issuance.
+- **Machine-Readable Tool Registry:** Agents dynamically discover schemas via `GET /api/v1/tools` and execute typed actions via `POST /api/v1/tools/{tool_name}/execute`.
+- **Resumable Workflows + Human-Only HITL Gate:** Built on LangGraph `StateGraph` with persisted `state_json` checkpoints. Medium/high-risk runs pause at `awaiting_approval` until a human decides (`POST /api/v1/approvals/{id}/decide`; agents receive `403 Forbidden`).
+- **Immutable Audit Trail & Event Stream:** Append-only `audit_logs` (with ORM update/delete guards) plus graceful Redis PubSub/list streaming (`operantos:events`).
+- **Tactile Command Canvas UI:** Next.js 15 + TypeScript + Tailwind CSS v4 operator interface with a live **Human Operator / Agent Native** Dual-Mode Switcher.
 
 ---
 
-## Repository Structure
+## System Flow
 
-```text
-OperantOS/
-├── AGENT_CONTEXT.md        # Single source of truth for project context & progress
-├── docker-compose.yml      # PostgreSQL 16 & Redis 7 local infrastructure
-├── .env.example            # Environment variable template
-├── backend/
-│   ├── app/
-│   │   ├── api/            # HTTP routers & endpoints
-│   │   ├── core/           # Configuration, authentication, security
-│   │   ├── models/         # Database models
-│   │   ├── schemas/        # Pydantic schemas & tool contracts
-│   │   ├── services/       # Domain services & audit logging
-│   │   ├── workflows/      # Resumable LangGraph workflows & HITL gates
-│   │   └── agents/         # Agent configurations & MCP/OpenAPI tool adapters
-│   └── tests/              # Automated test suite
-├── frontend/               # Operator UI (scaffolded in a later phase)
-└── docs/                   # Architecture specs & API tool documentation
+```mermaid
+flowchart LR
+    Human["Human Operator (Next.js UI)"] -->|"Bearer JWT"| FastAPI["FastAPI + RBAC"]
+    Agent["AI Agent (API Key)"] -->|"X-Agent-API-Key"| FastAPI
+    FastAPI --> Tools["Tool Registry & Domain Services"]
+    Tools --> Graph["LangGraph Workflow Engine"]
+    Graph -->|"Low Risk"| Complete["Auto-Execute & Complete"]
+    Graph -->|"Medium / High Risk"| Gate["Pause: Approval Gate"]
+    Gate -->|"Human Approves / Rejects"| Resume["Resume Workflow"]
+    Tools --> PG["PostgreSQL 16 + Immutable AuditLog"]
+    Graph --> Redis["Redis 7 Event Stream"]
 ```
 
----
-
-## Quickstart (Local Infrastructure)
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/haseebcs6687/OperantOS.git
-   cd OperantOS
-   ```
-
-2. **Create your local environment file:**
-   ```bash
-   cp .env.example .env
-   ```
-
-3. **Start PostgreSQL 16 and Redis 7:**
-   ```bash
-   docker compose up -d
-   ```
-
-4. **Verify container health:**
-   ```bash
-   docker compose ps
-   ```
+For deeper architectural details and security guarantees, see [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ---
 
-## Project Status
+## Tech Stack
 
-Currently in **Phase 1: Foundation, Structure & Context Setup**. See [AGENT_CONTEXT.md](./AGENT_CONTEXT.md) for the full roadmap and architectural rules.
+- **Backend:** FastAPI, SQLAlchemy 2.x, Alembic, `psycopg[binary]`, Pydantic v2, `pwdlib[bcrypt]`, `python-jose`, LangGraph
+- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide React
+- **Infrastructure:** PostgreSQL 16, Redis 7, Docker Compose
+
+---
+
+## Quickstart Guide
+
+### 1. Start PostgreSQL & Redis (Optional Docker Compose)
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+*(Note: For local exploration without Docker, you can point `DATABASE_URL` in `.env` to a local SQLite database such as `sqlite:///./operantos_dev.db`; Redis event publishing degrades gracefully when offline.)*
+
+### 2. Backend Setup, Migrations & Demo Seed
+
+```bash
+cd backend
+python -m venv .venv
+
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+alembic upgrade head
+python -m app.scripts.seed_demo
+uvicorn app.main:app --reload
+```
+
+`seed_demo` is idempotent and outputs the one-time `op_agent_...` key for `OpsCopilot-Alpha` on first run, along with sample projects, tasks, a paused high-risk workflow in the **Approvals Inbox**, and a completed low-risk workflow.
+
+### 3. Frontend Setup
+
+```bash
+cd frontend
+cp .env.local.example .env.local
+npm install
+npm run dev
+```
+
+Open **http://localhost:3000** in your browser.
+
+### 4. Demo Login Credentials
+
+- **Email:** `admin@operantos.ai`
+- **Password:** `OperantOS!2026`
+
+---
+
+## Key API Routes & Tools
+
+### REST Endpoints
+| Area | Endpoints |
+|---|---|
+| **System & Identity** | `GET /health`, `GET /api/v1/whoami` |
+| **Auth** | `POST /api/v1/auth/register`, `POST /api/v1/auth/login` |
+| **Agents (Human-Only)** | `POST /api/v1/agents`, `GET /api/v1/agents`, `POST /api/v1/agents/{id}/revoke` |
+| **Projects & Tasks** | `POST/GET /api/v1/projects`, `GET/PATCH /api/v1/projects/{id}`, `POST/GET /api/v1/tasks`, `GET/PATCH /api/v1/tasks/{id}` |
+| **Workflows & Events** | `POST/GET /api/v1/workflows/runs`, `GET /api/v1/workflows/runs/{id}`, `GET /api/v1/events/recent` |
+| **Approvals (HITL)** | `GET /api/v1/approvals`, `POST /api/v1/approvals/{id}/decide` *(Human-Only)* |
+| **Audit & Tools** | `GET /api/v1/audit-logs`, `GET /api/v1/tools`, `POST /api/v1/tools/{tool_name}/execute` |
+
+### Machine-Readable Tools (`/api/v1/tools`)
+`list_projects` · `create_project` · `list_tasks` · `create_task` · `update_task_status` · `get_audit_logs` · `trigger_workflow` · `list_approvals`
+
+---
+
+## Running Tests & Builds
+
+```bash
+# Backend test suite (Phases 2–4 + demo seed)
+cd backend
+pytest -v
+
+# Frontend production build
+cd frontend
+npm run build
+```

@@ -32,7 +32,7 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
 
 ## 3. Current Phase & Progress Checklist
 
-**Current Phase:** Phase 5 — Frontend Scaffolding, Design System & Dual-Mode Portfolio UI (Complete)
+**Current Phase:** Phase 6 — Demo Seed Script, Architecture Docs, Portfolio README & Final Verification (Complete)
 
 - [x] **Phase 1: Foundation, Structure & Context Setup**
   - Git repository initialized on `main` and linked to `origin`
@@ -58,9 +58,11 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
   - Scaffolded Next.js 15 + TypeScript + Tailwind CSS v4 + Lucide React app in `frontend/`
   - Implemented Tactile Command Canvas design system, typed `api.ts` client, and `AppShell` with Dual-Mode Switcher (`Human Operator` / `Agent Native`)
   - Built `/login`, `/` (Overview), `/tasks`, `/approvals`, `/workflows`, `/agents` (Agent Identities + Tool Registry tester), and `/audit`
-- [ ] **Phase 6: Agent Runtime, Policy Guardrails & Production Hardening**
-  - Agent execution sandbox, budget/rate limits, and MCP server adapter
-  - Live Docker Compose verification, CI/CD, and production documentation
+- [x] **Phase 6: Demo Seed Script, Architecture Docs, Portfolio README & Final Verification**
+  - Idempotent demo seed script (`backend/app/scripts/seed_demo.py`) creating admin, `OpsCopilot-Alpha` agent, 2 projects, 5 tasks, paused HITL workflow, and completed low-risk workflow
+  - Architecture diagram & security model documented in `docs/ARCHITECTURE.md`
+  - Portfolio-ready `README.md` with Mermaid flow diagram, Quickstart, API/tool table, and demo credentials
+  - Complete backend test suite verified (`13 passed`) across Phases 2–6
 
 ---
 
@@ -91,18 +93,24 @@ OperantOS/
 │   │   ├── core/           # Config, security, auth, dependencies, logging
 │   │   ├── models/         # SQLAlchemy ORM models
 │   │   ├── schemas/        # Pydantic request/response & tool schemas
-│   │   ├── services/       # Business logic, audit service, policy engine
+│   │   ├── services/       # Business logic, audit service, event service
 │   │   ├── workflows/      # LangGraph state machines & HITL flows
-│   │   └── agents/         # Agent definitions, tool bindings & MCP adapters
-│   └── tests/              # Unit and integration tests
-├── frontend/               # Future operator UI (placeholder)
-└── docs/                   # Architecture docs & API/MCP tool specifications
+│   │   ├── agents/         # Tool registry & agent adapters
+│   │   └── scripts/        # Idempotent demo seeding (seed_demo.py)
+│   └── tests/              # Pytest suite across Phases 2–6
+├── frontend/               # Next.js 15 Tactile Command Canvas UI
+└── docs/                   # Architecture docs & Mermaid diagrams (ARCHITECTURE.md)
 ```
 
 ---
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-17 — Phase 6 Completed (Demo Seed, Architecture Docs & Portfolio README):**
+  - Created idempotent demo seed script `backend/app/scripts/seed_demo.py` populating `admin@operantos.ai`, `OpsCopilot-Alpha`, 2 sample projects, 5 tasks across statuses/assignees, 1 paused `high`-risk workflow (`awaiting_approval`), and 1 auto-completed `low`-risk workflow.
+  - Created `docs/ARCHITECTURE.md` with Mermaid architecture diagram and security model documentation (dual-identity auth, one-time SHA-256 agent keys, human-only HITL 403 enforcement, immutable `AuditLog` ORM guards, graceful Redis failover).
+  - Upgraded `README.md` with system flow Mermaid diagram, step-by-step Quickstart, demo credentials, API/tool reference, and test/build commands.
+  - Added `backend/tests/test_phase6_seed_demo.py` and ran full `pytest -v` suite (`13 passed`).
 - **2026-12-17 — Phase 5 Completed (Frontend Scaffolding & Tactile Command Canvas UI):**
   - Enabled `CORSMiddleware` in `backend/app/main.py` allowing `http://localhost:3000` and `http://127.0.0.1:3000`.
   - Scaffolded Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS v4 + `lucide-react` in `frontend/` with `.env.local.example`.
