@@ -1,0 +1,104 @@
+# OperantOS — Agent Context & Single Source of Truth
+
+> **Purpose:** This file is the canonical source of truth for OperantOS architecture, project state, engineering rules, and recent changes. Read this first at the start of every session and update the **Last Updated / Recent Changes** section at the end of every task.
+
+---
+
+## 1. Project Overview & Vision
+
+**OperantOS** is an **Agent-Native Business Operating System** where both humans and authorized AI agents operate the same underlying system through:
+- **Structured APIs & Typed Tools** (OpenAPI & Model Context Protocol / MCP)
+- **Resumable, Stateful Workflows** (long-running execution with checkpointing)
+- **Human-in-the-Loop (HITL) Approvals** (explicit pause-and-approve gates for sensitive operations)
+- **Immutable Audit Trail** (append-only, tamper-evident log of every human and agent action)
+
+Rather than bolting AI onto legacy CRUD software or letting agents run unconstrained scripts, OperantOS treats AI agents as first-class, identity-bearing actors subject to the same authentication, RBAC/policy enforcement, workflow state machines, and audit guarantees as human operators.
+
+---
+
+## 2. Tech Stack
+
+| Layer | Technology | Notes |
+|---|---|---|
+| **Backend Framework** | FastAPI (Python 3.11+) | Async-first REST API & OpenAPI schema generation |
+| **Database & ORM** | PostgreSQL 16 + SQLAlchemy 2.x (async) + Alembic | Primary transactional store, workflow checkpoints, and immutable audit log |
+| **Cache / Queue / PubSub** | Redis 7 | Session/rate-limit state, event streaming, short-lived locks |
+| **Agent & Workflow Engine** | LangGraph | Stateful, resumable multi-step agent graphs with HITL interrupts |
+| **Tooling & Protocol Layer** | OpenAPI + MCP (Model Context Protocol) | Unified tool discovery & invocation for internal/external agents |
+| **Frontend** | TBD (Next.js / React + TypeScript planned) | Scaffolded later in `frontend/` |
+| **Infrastructure (Local)** | Docker Compose | PostgreSQL 16 and Redis 7 with named volumes & healthchecks |
+
+---
+
+## 3. Current Phase & Progress Checklist
+
+**Current Phase:** Phase 1 — Foundation, Structure & Context Setup (Complete)
+
+- [x] **Phase 1: Foundation, Structure & Context Setup**
+  - Git repository initialized on `main` and linked to `origin`
+  - Directory skeleton (`backend/app/*`, `backend/tests/`, `frontend/`, `docs/`)
+  - `AGENT_CONTEXT.md`, `docker-compose.yml`, `.env.example`, `.gitignore`, `README.md`
+- [ ] **Phase 2: Core Backend, Database, Auth & Immutable Audit Trail**
+  - FastAPI application bootstrap, config management, health checks
+  - SQLAlchemy async engine, Alembic migrations, base models
+  - Actor identity model (Human & Agent principals), API keys / JWT auth, RBAC permissions
+  - Append-only `audit_logs` table and middleware/service enforcement
+- [ ] **Phase 3: Business Domain Models, Structured APIs & Tool Registry**
+  - Core business entities (workspaces/tenants, tasks, records, policies)
+  - Structured OpenAPI endpoints & typed tool registry
+  - MCP server / adapter exposing authorized tools
+- [ ] **Phase 4: Resumable Workflows & Human-in-the-Loop (HITL) Approvals**
+  - LangGraph workflow orchestration backed by PostgreSQL persistence
+  - Approval request queue, pause/resume lifecycle, escalation policies
+- [ ] **Phase 5: Agent Runtime & Policy Guardrails**
+  - Agent execution sandbox, scoped tool bindings, budget/rate limits
+  - End-to-end integration tests for human + agent workflows
+- [ ] **Phase 6: Frontend Command Center & Observability**
+  - Operator dashboard in `frontend/` (approvals inbox, workflow inspector, audit log explorer)
+  - Deployment hardening, CI/CD, and production documentation
+
+---
+
+## 4. Non-Negotiable Architecture Rules
+
+1. **Unified Actor Model:** Humans and AI agents operate through the same API/service layer. Every request carries an explicit authenticated `Actor` (type: `human` or `agent`, with identity and delegation metadata).
+2. **Authentication Required:** Every agent action must be authenticated with verifiable credentials (scoped API token / JWT). Unauthenticated or anonymous execution is forbidden.
+3. **Explicit Permission Checks:** Every API endpoint and tool invocation must pass RBAC / policy authorization *before* side effects occur. Agents receive least-privilege scopes.
+4. **Immutable Audit Trail:** Every state-changing action, tool call, workflow transition, and approval decision by a human or agent must be written to an append-only audit log (`INSERT` only — no `UPDATE` or `DELETE` paths).
+5. **Human-in-the-Loop for Sensitive Actions:** Any action classified as sensitive (e.g., financial mutations, external communications, destructive operations, privilege changes, or policy-flagged tool calls) must suspend execution and require explicit human approval before proceeding.
+6. **Resumable Execution:** Long-running and approval-gated workflows must persist state cleanly so they can pause, survive restarts, and resume deterministically upon human input.
+7. **Schema-First Contracts:** All API endpoints and agent tools must expose strict Pydantic / OpenAPI schemas to guarantee predictable structured I/O.
+
+---
+
+## 5. Repository Structure
+
+```text
+OperantOS/
+├── AGENT_CONTEXT.md        # Single source of truth for context & progress
+├── README.md               # Project overview and quickstart
+├── docker-compose.yml      # Local PostgreSQL 16 & Redis 7 services
+├── .env.example            # Environment variable template
+├── .gitignore              # Python, Node, env, IDE, and OS ignore rules
+├── backend/
+│   ├── app/
+│   │   ├── api/            # FastAPI routers & HTTP endpoints
+│   │   ├── core/           # Config, security, auth, dependencies, logging
+│   │   ├── models/         # SQLAlchemy ORM models
+│   │   ├── schemas/        # Pydantic request/response & tool schemas
+│   │   ├── services/       # Business logic, audit service, policy engine
+│   │   ├── workflows/      # LangGraph state machines & HITL flows
+│   │   └── agents/         # Agent definitions, tool bindings & MCP adapters
+│   └── tests/              # Unit and integration tests
+├── frontend/               # Future operator UI (placeholder)
+└── docs/                   # Architecture docs & API/MCP tool specifications
+```
+
+---
+
+## 6. Last Updated / Recent Changes
+
+- **2026-12-17 — Phase 1 Initialized:**
+  - Initialized Git repository on branch `main` with remote `https://github.com/haseebcs6687/OperantOS.git`.
+  - Created directory structure across `backend/app/` (`api`, `core`, `models`, `schemas`, `services`, `workflows`, `agents`), `backend/tests/`, `frontend/`, and `docs/`.
+  - Added `AGENT_CONTEXT.md`, `docker-compose.yml` (PostgreSQL 16 + Redis 7 with named volumes and healthchecks), `.env.example`, `.gitignore`, and `README.md`.
