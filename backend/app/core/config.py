@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
 
     DATABASE_URL: str = (
-        "postgresql+psycopg://operantos:operantos_dev_password@localhost:5432/operantos"
+        "postgresql+psycopg://operantos:operantos_dev_password@127.0.0.1:5433/operantos"
     )
     REDIS_URL: str = "redis://localhost:6379/0"
 

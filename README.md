@@ -44,7 +44,27 @@ For deeper architectural details and security guarantees, see [docs/ARCHITECTURE
 
 ## Quickstart Guide
 
-### 1. Start PostgreSQL & Redis (Optional Docker Compose)
+### 1-Command Quickstart (Windows PowerShell)
+
+Start PostgreSQL 16 (host port `127.0.0.1:5433`), Redis 7, database migrations, idempotent demo seeding, FastAPI backend (`8000`), and Next.js frontend (`3000`) with one command:
+
+```powershell
+.\start.ps1
+```
+
+To stop the Docker containers when finished:
+
+```powershell
+.\stop.ps1
+```
+
+*(Then close the titled Backend and Frontend PowerShell windows or press `Ctrl+C` in each.)*
+
+---
+
+### Manual Setup
+
+#### 1. Start PostgreSQL & Redis (Optional Docker Compose)
 
 ```bash
 cp .env.example .env

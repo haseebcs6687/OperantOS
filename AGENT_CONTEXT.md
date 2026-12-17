@@ -84,7 +84,9 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
 OperantOS/
 ├── AGENT_CONTEXT.md        # Single source of truth for context & progress
 ├── README.md               # Project overview and quickstart
-├── docker-compose.yml      # Local PostgreSQL 16 & Redis 7 services
+├── docker-compose.yml      # Local PostgreSQL 16 (port 5433) & Redis 7 services
+├── start.ps1               # 1-command Windows PowerShell dev launcher
+├── stop.ps1                # Stop Docker containers cleanly
 ├── .env.example            # Environment variable template
 ├── .gitignore              # Python, Node, env, IDE, and OS ignore rules
 ├── backend/
@@ -106,6 +108,10 @@ OperantOS/
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-18 — Local Postgres Port Fix & 1-Command Launchers:**
+  - Updated `docker-compose.yml` to map PostgreSQL on `127.0.0.1:${POSTGRES_PORT:-5433}:5432` to avoid host port `5432` conflicts, and updated `.env.example`, local `.env`, and `backend/app/core/config.py` default to `127.0.0.1:5433`.
+  - Added `start.ps1` (auto-creates `.env` / `frontend/.env.local`, starts Docker Compose, waits for `operantos_postgres` healthcheck, runs `alembic upgrade head` + `seed_demo`, and launches Backend + Frontend in separate titled PowerShell windows) and `stop.ps1`.
+  - Added **1-Command Quickstart (Windows PowerShell)** to `README.md`.
 - **2026-12-17 — Phase 6 Completed (Demo Seed, Architecture Docs & Portfolio README):**
   - Created idempotent demo seed script `backend/app/scripts/seed_demo.py` populating `admin@operantos.ai`, `OpsCopilot-Alpha`, 2 sample projects, 5 tasks across statuses/assignees, 1 paused `high`-risk workflow (`awaiting_approval`), and 1 auto-completed `low`-risk workflow.
   - Created `docs/ARCHITECTURE.md` with Mermaid architecture diagram and security model documentation (dual-identity auth, one-time SHA-256 agent keys, human-only HITL 403 enforcement, immutable `AuditLog` ORM guards, graceful Redis failover).
