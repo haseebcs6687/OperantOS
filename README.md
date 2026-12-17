@@ -34,6 +34,38 @@ For deeper architectural details and security guarantees, see [docs/ARCHITECTURE
 
 ---
 
+## UI Showcase (Tactile Command Canvas)
+
+### 1. Sign In & Registration
+![OperantOS Login](./docs/screenshots/01_login.png)
+*Minimalist Sign In / Registration portal for human operators.*
+
+### 2. Command Overview & Live Event Stream
+![OperantOS Command Overview](./docs/screenshots/02_overview.png)
+*Operational pulse with workspace metrics, live Redis event stream, recent workflow runs, and the Human Operator / Agent Native switcher.*
+
+### 3. Tasks & Projects
+![OperantOS Tasks and Projects](./docs/screenshots/03_tasks.png)
+*Shared project & task queue assigned across human operators and AI agents with one-click workflow triggering.*
+
+### 4. Human-in-the-Loop (HITL) Approvals Inbox
+![OperantOS Approvals Inbox](./docs/screenshots/04_approvals.png)
+*Risk-badged Decision Cards pausing high-risk agent actions until a human operator approves or rejects.*
+
+### 5. Resumable LangGraph Workflows
+![OperantOS Workflow Runs](./docs/screenshots/05_workflows.png)
+*Visual 4-step workflow progression (`Validate Input` → `Prepare Plan` → `Approval Gate` → `Execute Action`) with persisted `state_json` inspection.*
+
+### 6. Agents & Machine-Readable Tool Registry (`Agent Native` View)
+![OperantOS Agents and Tool Registry](./docs/screenshots/06_agents_tools.png)
+*Agent-Native mode displaying scoped OpenAPI/MCP-compatible tools, JSON Schemas, and an inline tool execution tester.*
+
+### 7. Immutable Audit Stream
+![OperantOS Audit Stream](./docs/screenshots/07_audit_stream.png)
+*Append-only audit ledger capturing every human, agent, and system action with filterable outcome and payload inspection.*
+
+---
+
 ## Tech Stack
 
 - **Backend:** FastAPI, SQLAlchemy 2.x, Alembic, `psycopg[binary]`, Pydantic v2, `pwdlib[bcrypt]`, `python-jose`, LangGraph

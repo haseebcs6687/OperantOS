@@ -101,13 +101,16 @@ OperantOS/
 │   │   └── scripts/        # Idempotent demo seeding (seed_demo.py)
 │   └── tests/              # Pytest suite across Phases 2–6
 ├── frontend/               # Next.js 15 Tactile Command Canvas UI
-└── docs/                   # Architecture docs & Mermaid diagrams (ARCHITECTURE.md)
+└── docs/                   # Architecture docs, Mermaid diagrams & UI screenshots
 ```
 
 ---
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-18 — Automated Portfolio Screenshots & README UI Showcase:**
+  - Added reusable Playwright script `docs/scripts/capture_screenshots.py` and captured 7 desktop screenshots (`1440×900` PNG) in `docs/screenshots/` (`01_login.png` through `07_audit_stream.png`) against the running Docker Postgres + Redis + FastAPI + Next.js stack.
+  - Added a **UI Showcase (Tactile Command Canvas)** section to `README.md` embedding all 7 screenshots with concise captions.
 - **2026-12-18 — Local Postgres Port Fix & 1-Command Launchers:**
   - Updated `docker-compose.yml` to map PostgreSQL on `127.0.0.1:${POSTGRES_PORT:-5433}:5432` to avoid host port `5432` conflicts, and updated `.env.example`, local `.env`, and `backend/app/core/config.py` default to `127.0.0.1:5433`.
   - Added `start.ps1` (auto-creates `.env` / `frontend/.env.local`, starts Docker Compose, waits for `operantos_postgres` healthcheck, runs `alembic upgrade head` + `seed_demo`, and launches Backend + Frontend in separate titled PowerShell windows) and `stop.ps1`.
