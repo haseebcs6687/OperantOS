@@ -25,14 +25,14 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
 | **Cache / Queue / PubSub** | Redis 7 | Session/rate-limit state, event streaming, short-lived locks |
 | **Agent & Workflow Engine** | LangGraph | Stateful, resumable multi-step agent graphs with HITL interrupts |
 | **Tooling & Protocol Layer** | OpenAPI + MCP (Model Context Protocol) | Unified tool discovery & invocation for internal/external agents |
-| **Frontend** | TBD (Next.js / React + TypeScript planned) | Scaffolded later in `frontend/` |
+| **Frontend** | Next.js 15 (App Router) + TypeScript + Tailwind CSS v4 + Lucide React | Tactile Command Canvas UI in `frontend/` |
 | **Infrastructure (Local)** | Docker Compose | PostgreSQL 16 and Redis 7 with named volumes & healthchecks |
 
 ---
 
 ## 3. Current Phase & Progress Checklist
 
-**Current Phase:** Phase 4 — Resumable Workflow Engine (LangGraph), Human-in-the-Loop Approvals & Redis Events (Complete)
+**Current Phase:** Phase 5 — Frontend Scaffolding, Design System & Dual-Mode Portfolio UI (Complete)
 
 - [x] **Phase 1: Foundation, Structure & Context Setup**
   - Git repository initialized on `main` and linked to `origin`
@@ -53,12 +53,14 @@ Rather than bolting AI onto legacy CRUD software or letting agents run unconstra
   - `WorkflowRun` & `ApprovalRequest` models + Alembic migration `20261217_0002`
   - Graceful Redis PubSub/list event service (`event_service.py`) + `/api/v1/events/recent`
   - Workflow & human-only approval routers (`/api/v1/workflows/runs`, `/api/v1/approvals/{id}/decide`) + `trigger_workflow` & `list_approvals` tools
-- [ ] **Phase 5: Agent Runtime & Policy Guardrails**
-  - Agent execution sandbox, scoped tool bindings, budget/rate limits
-  - End-to-end integration tests for human + agent workflows
-- [ ] **Phase 6: Frontend Command Center & Observability**
-  - Operator dashboard in `frontend/` (approvals inbox, workflow inspector, audit log explorer)
-  - Deployment hardening, CI/CD, and production documentation
+- [x] **Phase 5: Frontend Scaffolding, Design System & Dual-Mode Portfolio UI**
+  - Enabled `CORSMiddleware` in `backend/app/main.py` for `localhost:3000` & `127.0.0.1:3000`
+  - Scaffolded Next.js 15 + TypeScript + Tailwind CSS v4 + Lucide React app in `frontend/`
+  - Implemented Tactile Command Canvas design system, typed `api.ts` client, and `AppShell` with Dual-Mode Switcher (`Human Operator` / `Agent Native`)
+  - Built `/login`, `/` (Overview), `/tasks`, `/approvals`, `/workflows`, `/agents` (Agent Identities + Tool Registry tester), and `/audit`
+- [ ] **Phase 6: Agent Runtime, Policy Guardrails & Production Hardening**
+  - Agent execution sandbox, budget/rate limits, and MCP server adapter
+  - Live Docker Compose verification, CI/CD, and production documentation
 
 ---
 
@@ -101,6 +103,12 @@ OperantOS/
 
 ## 6. Last Updated / Recent Changes
 
+- **2026-12-17 — Phase 5 Completed (Frontend Scaffolding & Tactile Command Canvas UI):**
+  - Enabled `CORSMiddleware` in `backend/app/main.py` allowing `http://localhost:3000` and `http://127.0.0.1:3000`.
+  - Scaffolded Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS v4 + `lucide-react` in `frontend/` with `.env.local.example`.
+  - Built `frontend/src/lib/types.ts`, `frontend/src/lib/api.ts`, `OperatingModeContext.tsx`, `StatusBadge.tsx`, and `AppShell.tsx` (left rail with live pending approvals badge, top bar with `Human Operator` / `Agent Native` switcher).
+  - Implemented all core views: `/login`, `/` (Overview), `/tasks` (Projects & Tasks + workflow launcher), `/approvals` (HITL Decision Cards), `/workflows` (step progression + `state_json` viewer), `/agents` (Agent Identities + Tool Registry inline executor), and `/audit` (filterable immutable Audit Stream).
+  - Verified `npm run build` inside `frontend/` compiled and type-checked all 10 routes cleanly with exit code `0`.
 - **2026-12-17 — Phase 4 Completed (Resumable LangGraph Workflows, HITL Approval Gate & Redis Events):**
   - Added `langgraph` (`1.3.4`) to `backend/requirements.txt` and installed in `backend/.venv`.
   - Added `WorkflowRun` and `ApprovalRequest` SQLAlchemy models (`backend/app/models/workflow_run.py`, `approval_request.py`) and Alembic migration `20261217_0002_phase4_workflows_and_approvals.py` (verified via offline Postgres DDL + SQLite `upgrade`/`check`/`downgrade`).

@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #FAFAF9;
+  --color-canvas-alt: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-border-hairline: #E5E7EB;
+  --color-ink: #111827;
+  --color-muted: #6B7280;
+  --color-accent: #F97316;
+  --color-accent-hover: #EA580C;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #FAFAF9;
+    color: #111827;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Tactile card surface helper */
+.tactile-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
