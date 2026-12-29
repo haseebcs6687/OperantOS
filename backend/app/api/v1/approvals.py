@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_actor, require_scope
@@ -102,11 +103,27 @@ def decide_approval(
             detail=f"Linked WorkflowRun '{approval.workflow_run_id}' not found.",
         )
 
-    approval.status = payload.decision
-    approval.decided_by_user_id = actor.id
-    approval.decision_note = payload.decision_note
-    approval.decided_at = datetime.now(timezone.utc)
-    db.flush()
+    # Conditional update so two simultaneous decisions cannot both run the action.
+    claimed = db.execute(
+        update(ApprovalRequest)
+        .where(
+            ApprovalRequest.id == approval.id,
+            ApprovalRequest.status == ApprovalStatus.PENDING.value,
+        )
+        .values(
+            status=payload.decision,
+            decided_by_user_id=actor.id,
+            decision_note=payload.decision_note,
+            decided_at=datetime.now(timezone.utc),
+        )
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"ApprovalRequest '{approval_id}' has already been decided.",
+        )
+    db.refresh(approval)
 
     record_audit_log(
         db,

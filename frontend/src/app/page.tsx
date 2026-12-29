@@ -17,6 +17,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useOperatingMode } from "@/components/OperatingModeContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { LoadError } from "@/components/LoadError";
 import { api } from "@/lib/api";
 import type {
   Agent,
@@ -37,6 +38,7 @@ export default function OverviewPage() {
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
   const [events, setEvents] = useState<OperantEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   async function loadOverview() {
     setLoading(true);
@@ -56,6 +58,7 @@ export default function OverviewPage() {
     if (agentRes.status === "fulfilled") setAgents(agentRes.value);
     if (runRes.status === "fulfilled") setRuns(runRes.value);
     if (evtRes.status === "fulfilled") setEvents(evtRes.value.events);
+    setLoadFailed([projRes, taskRes, appRes, runRes].some((r) => r.status === "rejected"));
     setLoading(false);
   }
 
@@ -111,6 +114,11 @@ export default function OverviewPage() {
       title="Overview"
       subtitle="Unified operational pulse across human operators, AI agents, and resumable workflows"
     >
+      {loadFailed && (
+        <div className="mb-6">
+          <LoadError what="the latest data" onRetry={loadOverview} />
+        </div>
+      )}
       <div className="space-y-6">
         {/* Header Row */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

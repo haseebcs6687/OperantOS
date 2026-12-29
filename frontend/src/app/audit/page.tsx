@@ -11,6 +11,7 @@ import {
 
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
+import { LoadError } from "@/components/LoadError";
 import { api, ApiError } from "@/lib/api";
 import type { AuditLog } from "@/lib/types";
 
@@ -156,6 +157,10 @@ export default function AuditPage() {
           {loading ? (
             <div className="p-8 text-center text-sm text-[#6B7280]">
               Loading audit stream...
+            </div>
+          ) : error ? (
+            <div className="p-4">
+              <LoadError what="the audit log" onRetry={() => window.location.reload()} />
             </div>
           ) : logs.length === 0 ? (
             <div className="p-10 text-center">

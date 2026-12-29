@@ -12,6 +12,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useOperatingMode } from "@/components/OperatingModeContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { LoadError } from "@/components/LoadError";
 import { api, ApiError } from "@/lib/api";
 import type { Agent, Project, Task } from "@/lib/types";
 
@@ -24,6 +25,7 @@ export default function TasksPage() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
     text: string;
@@ -53,6 +55,7 @@ export default function TasksPage() {
 
   async function loadData(projectFilter = selectedProjectId, status = statusFilter) {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const [projList, taskList, agentList] = await Promise.all([
         api.projects.list(),
@@ -68,11 +71,8 @@ export default function TasksPage() {
       if (!taskProjectId && projList.length > 0) {
         setTaskProjectId(projList[0].id);
       }
-    } catch (err) {
-      setBanner({
-        type: "error",
-        text: err instanceof ApiError ? err.detail : "Failed to load tasks.",
-      });
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -288,6 +288,8 @@ export default function TasksPage() {
             <div className="p-8 text-center text-sm text-[#6B7280]">
               Loading tasks...
             </div>
+          ) : loadFailed ? (
+            <LoadError what="tasks" onRetry={() => loadData()} />
           ) : tasks.length === 0 ? (
             <div className="p-10 text-center">
               <p className="text-sm font-medium text-[#111827]">

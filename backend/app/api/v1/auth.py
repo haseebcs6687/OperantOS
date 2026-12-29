@@ -31,7 +31,12 @@ def register_user(
     payload: UserRegisterRequest,
     db: Session = Depends(get_db),
 ) -> User:
-    """Register a human user. The first registered user defaults to admin; subsequent users default to operator."""
+    """Register a human user.
+
+    The first account becomes admin. Every later self-registered account is a
+    read-only viewer: registration needs no login, so it must never grant the
+    right to decide approvals. An admin raises a role via PATCH /users/{id}/role.
+    """
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing is not None:
         raise HTTPException(
@@ -41,20 +46,14 @@ def register_user(
 
     is_first_user = db.query(User.id).first() is None
     if is_first_user:
-        assigned_role = (
-            payload.role.value if payload.role is not None else UserRole.ADMIN.value
+        assigned_role = UserRole.ADMIN.value
+    elif payload.role not in (None, UserRole.VIEWER):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Self-registration creates a viewer account. Ask an admin to change the role.",
         )
     else:
-        if payload.role == UserRole.ADMIN:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Self-registration as admin is not permitted once an admin exists.",
-            )
-        assigned_role = (
-            payload.role.value
-            if payload.role is not None
-            else UserRole.OPERATOR.value
-        )
+        assigned_role = UserRole.VIEWER.value
 
     user = User(
         email=payload.email,

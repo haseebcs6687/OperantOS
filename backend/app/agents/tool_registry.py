@@ -8,13 +8,18 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.security import Actor
-from app.models.approval_request import ApprovalRequest, ApprovalStatus
+from app.models.approval_request import ApprovalRequest, ApprovalStatus, RiskLevel
 from app.models.audit_log import AuditActorType, AuditStatus
 from app.models.project import ProjectStatus
 from app.models.task import TaskStatus
+from app.models.workflow_run import WorkflowRun
 from app.schemas.approval import ApprovalRequestResponse
 from app.schemas.audit_log import AuditLogListResponse, AuditLogResponse
-from app.schemas.project import ProjectCreateRequest, ProjectResponse
+from app.schemas.project import (
+    ProjectCreateRequest,
+    ProjectResponse,
+    ProjectUpdateRequest,
+)
 from app.schemas.task import (
     TaskCreateRequest,
     TaskFilterParams,
@@ -55,6 +60,15 @@ class ListApprovalsInput(BaseModel):
     offset: int = Field(default=0, ge=0)
 
 
+class SetProjectStatusInput(BaseModel):
+    project_id: UUID
+    status: ProjectStatus
+
+
+class GetWorkflowRunInput(BaseModel):
+    run_id: UUID
+
+
 @dataclass(frozen=True)
 class ToolDefinition:
     name: str
@@ -64,12 +78,19 @@ class ToolDefinition:
     endpoint: str
     input_model: type[BaseModel]
     handler: Callable[[Session, Actor, Any], Any]
+    # Above LOW, an agent cannot call the tool directly; it must go through approval.
+    risk: RiskLevel = RiskLevel.LOW
+    # Whether a workflow may run this tool as its action.
+    workflow_action: bool = False
+    # Server-written sentence shown to the approver.
+    describe: Callable[[Session, Any], str] | None = None
 
     def to_response(self, actor: Actor) -> ToolDefinitionResponse:
         return ToolDefinitionResponse(
             name=self.name,
             description=self.description,
             required_scope=self.required_scope,
+            risk_level=self.risk.value,
             http_method=self.http_method,
             endpoint=self.endpoint,
             input_schema=self.input_model.model_json_schema(),
@@ -191,6 +212,32 @@ def _handle_list_approvals(
     ]
 
 
+def _handle_set_project_status(
+    db: Session, actor: Actor, args: SetProjectStatusInput
+) -> dict[str, Any]:
+    project = project_service.update_project(
+        db, actor, args.project_id, ProjectUpdateRequest(status=args.status)
+    )
+    return ProjectResponse.model_validate(project).model_dump(mode="json")
+
+
+def _describe_set_project_status(db: Session, args: SetProjectStatusInput) -> str:
+    project = project_service.get_project_or_404(db, args.project_id)
+    return f"Set project '{project.name}' from {project.status} to {args.status.value}"
+
+
+def _handle_get_workflow_run(
+    db: Session, _actor: Actor, args: GetWorkflowRunInput
+) -> dict[str, Any]:
+    run = db.get(WorkflowRun, args.run_id)
+    if run is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"WorkflowRun '{args.run_id}' not found.",
+        )
+    return WorkflowRunResponse.model_validate(run).model_dump(mode="json")
+
+
 TOOL_REGISTRY: dict[str, ToolDefinition] = {
     "list_projects": ToolDefinition(
         name="list_projects",
@@ -209,6 +256,7 @@ TOOL_REGISTRY: dict[str, ToolDefinition] = {
         endpoint="/api/v1/projects",
         input_model=ProjectCreateRequest,
         handler=_handle_create_project,
+        workflow_action=True,
     ),
     "list_tasks": ToolDefinition(
         name="list_tasks",
@@ -227,6 +275,7 @@ TOOL_REGISTRY: dict[str, ToolDefinition] = {
         endpoint="/api/v1/tasks",
         input_model=TaskCreateRequest,
         handler=_handle_create_task,
+        workflow_action=True,
     ),
     "update_task_status": ToolDefinition(
         name="update_task_status",
@@ -236,6 +285,7 @@ TOOL_REGISTRY: dict[str, ToolDefinition] = {
         endpoint="/api/v1/tasks/{task_id}",
         input_model=UpdateTaskStatusInput,
         handler=_handle_update_task_status,
+        workflow_action=True,
     ),
     "get_audit_logs": ToolDefinition(
         name="get_audit_logs",
@@ -248,12 +298,40 @@ TOOL_REGISTRY: dict[str, ToolDefinition] = {
     ),
     "trigger_workflow": ToolDefinition(
         name="trigger_workflow",
-        description="Start a resumable workflow run (e.g., task_execution_with_approval) that pauses at HITL approval when required.",
+        description=(
+            "Start a workflow run. Put the change you want in 'action' "
+            "({tool, arguments}); it runs immediately if low risk, otherwise only after "
+            "a human approves it."
+        ),
         required_scope="workflows:trigger",
         http_method="POST",
         endpoint="/api/v1/workflows/runs",
         input_model=WorkflowRunCreateRequest,
         handler=_handle_trigger_workflow,
+    ),
+    "set_project_status": ToolDefinition(
+        name="set_project_status",
+        description=(
+            "Pause, archive or reactivate a project. High risk: agents must request it "
+            "through trigger_workflow with this tool as the action."
+        ),
+        required_scope="projects:write",
+        http_method="PATCH",
+        endpoint="/api/v1/projects/{project_id}",
+        input_model=SetProjectStatusInput,
+        handler=_handle_set_project_status,
+        risk=RiskLevel.HIGH,
+        workflow_action=True,
+        describe=_describe_set_project_status,
+    ),
+    "get_workflow_run": ToolDefinition(
+        name="get_workflow_run",
+        description="Read one workflow run, to see whether a human has approved or rejected it.",
+        required_scope="workflows:read",
+        http_method="GET",
+        endpoint="/api/v1/workflows/runs/{run_id}",
+        input_model=GetWorkflowRunInput,
+        handler=_handle_get_workflow_run,
     ),
     "list_approvals": ToolDefinition(
         name="list_approvals",
@@ -305,12 +383,31 @@ def execute_tool(
             detail=f"Missing required permission scope: '{tool.required_scope}'.",
         )
 
+    if actor.actor_type == "agent" and tool.risk != RiskLevel.LOW:
+        audit_service.record_audit_log(
+            db,
+            actor,
+            action="tool.executed",
+            resource_type="tool",
+            resource_id=tool_name,
+            status=AuditStatus.DENIED.value,
+            payload_json={"reason": "approval_required", "risk_level": tool.risk.value},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"'{tool_name}' needs human approval. Call trigger_workflow with "
+                f"action={{'tool': '{tool_name}', 'arguments': ...}}."
+            ),
+        )
+
     try:
         validated_args = tool.input_model.model_validate(arguments)
     except ValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=exc.errors(),
+            detail=exc.errors(include_context=False, include_url=False),
         ) from exc
 
     try:

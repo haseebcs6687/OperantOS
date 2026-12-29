@@ -282,7 +282,7 @@ def test_low_risk_auto_execution_skips_approval(
 
     run_res = client.post(
         "/api/v1/workflows/runs",
-        headers=agent_headers,
+        headers=human_headers,
         json={
             "workflow_type": "task_execution_with_approval",
             "task_id": task_id,

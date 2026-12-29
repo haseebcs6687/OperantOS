@@ -82,6 +82,32 @@ def update_project(
 ) -> Project:
     project = get_project_or_404(db, project_id)
     updates = data.model_dump(exclude_unset=True)
+
+    new_status = updates.get("status")
+    if (
+        actor.actor_type == "agent"
+        and actor.approval_id is None
+        and new_status is not None
+        and new_status.value != project.status
+    ):
+        record_audit_log(
+            db,
+            actor,
+            action="project.status_change_denied",
+            resource_type="project",
+            resource_id=project.id,
+            status=AuditStatus.DENIED.value,
+            payload_json={"requested_status": new_status.value},
+            commit=True,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Changing a project's status needs human approval. Start a workflow "
+                "with action 'set_project_status'."
+            ),
+        )
+
     changes: dict[str, str | None] = {}
 
     for field, value in updates.items():
@@ -97,7 +123,10 @@ def update_project(
         resource_type="project",
         resource_id=project.id,
         status=AuditStatus.SUCCESS.value,
-        payload_json={"changes": changes},
+        payload_json={
+            "changes": changes,
+            **({"approval_id": str(actor.approval_id)} if actor.approval_id else {}),
+        },
     )
     db.commit()
     db.refresh(project)

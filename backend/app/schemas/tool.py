@@ -7,6 +7,7 @@ class ToolDefinitionResponse(BaseModel):
     name: str
     description: str
     required_scope: str
+    risk_level: str
     http_method: str
     endpoint: str
     input_schema: dict[str, Any]

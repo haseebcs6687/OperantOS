@@ -13,6 +13,7 @@ import {
 
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
+import { LoadError } from "@/components/LoadError";
 import { api, ApiError } from "@/lib/api";
 import type { Task, WorkflowRun } from "@/lib/types";
 
@@ -201,6 +202,8 @@ export default function WorkflowsPage() {
           <div className="tactile-card rounded-xl p-8 text-center text-sm text-[#6B7280]">
             Loading workflow runs...
           </div>
+        ) : error && runs.length === 0 ? (
+          <LoadError what="workflow runs" onRetry={() => window.location.reload()} />
         ) : runs.length === 0 ? (
           <div className="tactile-card rounded-xl p-10 text-center">
             <GitBranch className="mx-auto h-8 w-8 text-[#9CA3AF]" />

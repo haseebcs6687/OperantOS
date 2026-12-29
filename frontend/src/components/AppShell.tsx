@@ -194,20 +194,20 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-white/90 px-4 backdrop-blur-sm sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              className="rounded-md border border-[#E5E7EB] p-1.5 text-[#6B7280] hover:bg-[#F8FAFC] lg:hidden"
+              className="shrink-0 rounded-md border border-[#E5E7EB] p-1.5 text-[#6B7280] hover:bg-[#F8FAFC] lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs text-[#6B7280]">
-                <span>OperantOS</span>
-                <span>/</span>
-                <span className="font-medium text-[#111827]">{title}</span>
+                <span className="hidden sm:inline">OperantOS</span>
+                <span className="hidden sm:inline">/</span>
+                <span className="truncate font-medium text-[#111827]">{title}</span>
               </div>
               {subtitle && (
                 <p className="hidden text-xs text-[#6B7280] sm:block">
@@ -217,7 +217,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* Dual-Mode Switcher Pill */}
             <div
               className="flex items-center rounded-full border border-[#E5E7EB] bg-[#F8FAFC] p-0.5"
@@ -235,7 +235,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
               >
                 <UserIcon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Human Operator</span>
-                <span className="sm:hidden">Human</span>
+                <span className="sr-only sm:hidden">Human</span>
               </button>
               <button
                 type="button"
@@ -248,7 +248,7 @@ export function AppShell({ title, subtitle, children }: AppShellProps) {
               >
                 <Bot className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Agent Native</span>
-                <span className="sm:hidden">Agent</span>
+                <span className="sr-only sm:hidden">Agent</span>
               </button>
             </div>
 

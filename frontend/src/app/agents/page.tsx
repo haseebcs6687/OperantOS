@@ -17,6 +17,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useOperatingMode } from "@/components/OperatingModeContext";
 import { StatusBadge } from "@/components/StatusBadge";
+import { LoadError } from "@/components/LoadError";
 import { api, ApiError } from "@/lib/api";
 import type { Agent, AgentCreateResponse, ToolDefinition } from "@/lib/types";
 
@@ -242,6 +243,8 @@ export default function AgentsAndToolsPage() {
               <div className="p-8 text-center text-sm text-[#6B7280]">
                 Loading agents...
               </div>
+            ) : error && agents.length === 0 ? (
+              <LoadError what="agents" onRetry={() => window.location.reload()} />
             ) : agents.length === 0 ? (
               <div className="p-10 text-center">
                 <Bot className="mx-auto h-8 w-8 text-[#9CA3AF]" />

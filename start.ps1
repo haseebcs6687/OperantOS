@@ -25,6 +25,17 @@ if (-not (Test-Path $FrontendEnv)) {
     Write-Host "[OK] Found frontend/.env.local" -ForegroundColor DarkGray
 }
 
+# A private signing key per machine (the API rejects empty or published keys)
+$EnvText = Get-Content ".env" -Raw
+if ($EnvText -match '(?m)^SECRET_KEY=(change-me[^\r\n]*)?\r?$') {
+    $Bytes = New-Object byte[] 48
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($Bytes)
+    $Key = [Convert]::ToBase64String($Bytes).Replace('+', '-').Replace('/', '_')
+    $EnvText = $EnvText -replace '(?m)^SECRET_KEY=[^\r\n]*', "SECRET_KEY=$Key"
+    [System.IO.File]::WriteAllText((Join-Path $RootDir ".env"), $EnvText)
+    Write-Host "[OK] Generated a random SECRET_KEY in .env" -ForegroundColor Green
+}
+
 # 2. Ensure backend venv & frontend dependencies exist
 $VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
 if (-not (Test-Path $VenvPython)) {

@@ -53,14 +53,14 @@ def test_seed_demo_populates_and_is_idempotent(db_session: Session) -> None:
     assert first.agent_api_key.startswith("op_agent_")
     assert first.projects_created == 2
     assert first.tasks_created == 5
-    assert first.workflows_triggered == 2
+    assert first.workflows_triggered == 3
 
     assert db_session.query(User).filter(User.email == DEMO_ADMIN_EMAIL).count() == 1
     assert db_session.query(Agent).filter(Agent.name == DEMO_AGENT_NAME).count() == 1
     assert db_session.query(Project).count() == 2
     assert db_session.query(Task).count() == 5
-    assert db_session.query(WorkflowRun).count() == 2
-    assert db_session.query(ApprovalRequest).filter(ApprovalRequest.status == "pending").count() == 1
+    assert db_session.query(WorkflowRun).count() == 3
+    assert db_session.query(ApprovalRequest).filter(ApprovalRequest.status == "pending").count() == 2
     assert db_session.query(AuditLog).count() >= 10
 
     statuses = {t.status for t in db_session.query(Task).all()}
@@ -74,4 +74,4 @@ def test_seed_demo_populates_and_is_idempotent(db_session: Session) -> None:
     assert second.workflows_triggered == 0
     assert db_session.query(Project).count() == 2
     assert db_session.query(Task).count() == 5
-    assert db_session.query(WorkflowRun).count() == 2
+    assert db_session.query(WorkflowRun).count() == 3

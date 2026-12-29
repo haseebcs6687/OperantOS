@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Layers, Lock, Mail, User as UserIcon } from "lucide-react";
 
@@ -19,6 +19,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("session") === "expired") {
+      setError("Your session expired, so the last request was not carried out. Sign in again.");
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -158,7 +164,7 @@ export default function LoginPage() {
               </div>
               {mode === "register" && (
                 <p className="mt-1 text-[11px] text-[#6B7280]">
-                  First registered account becomes <code className="font-mono">admin</code>; subsequent accounts default to <code className="font-mono">operator</code>.
+                  First registered account becomes <code className="font-mono">admin</code>; later sign-ups are read-only <code className="font-mono">viewer</code> accounts until an admin changes the role.
                 </p>
               )}
             </div>
