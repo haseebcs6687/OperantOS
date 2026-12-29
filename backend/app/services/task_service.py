@@ -11,6 +11,7 @@ from app.models.project import Project
 from app.models.task import AssigneeType, Task
 from app.models.user import User
 from app.schemas.task import TaskCreateRequest, TaskUpdateRequest
+from app.services.approval_lock import ensure_task_not_awaiting_approval
 from app.services.audit_service import record_audit_log
 
 
@@ -127,6 +128,7 @@ def update_task(
     db: Session, actor: Actor, task_id: UUID, data: TaskUpdateRequest
 ) -> Task:
     task = get_task_or_404(db, task_id)
+    ensure_task_not_awaiting_approval(db, task_id)
     updates = data.model_dump(exclude_unset=True)
 
     next_assignee_type = (

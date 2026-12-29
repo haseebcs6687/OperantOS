@@ -78,7 +78,7 @@ def test_auth_register_login_and_agent_creation(
     )
     assert admin_user["role"] == "admin"
 
-    # Second user defaults to operator and cannot self-register as admin
+    # Later users are read-only viewers and cannot self-register with a higher role
     forbidden_admin = client.post(
         "/api/v1/auth/register",
         json={
@@ -90,10 +90,10 @@ def test_auth_register_login_and_agent_creation(
     )
     assert forbidden_admin.status_code == 403
 
-    op_user, _ = _register_and_login(
-        client, "op@operantos.dev", "Second Operator"
+    second_user, _ = _register_and_login(
+        client, "second@operantos.dev", "Second User"
     )
-    assert op_user["role"] == "operator"
+    assert second_user["role"] == "viewer"
 
     # OAuth2 form login also works
     form_login = client.post(
@@ -334,6 +334,8 @@ def test_tool_registry_discovery_and_execution(
         "get_audit_logs",
         "trigger_workflow",
         "list_approvals",
+        "set_project_status",
+        "get_workflow_run",
     }
     assert tools_map["create_project"]["authorized"] is True
     assert tools_map["get_audit_logs"]["authorized"] is False
@@ -346,7 +348,7 @@ def test_tool_registry_discovery_and_execution(
         params={"only_authorized": True},
     )
     assert auth_only_res.status_code == 200
-    assert len(auth_only_res.json()["tools"]) == 5
+    assert len(auth_only_res.json()["tools"]) == 6
 
     # Agent executes create_project via tool endpoint
     exec_proj = client.post(

@@ -32,7 +32,7 @@ from app.models import (
 )
 from app.schemas.project import ProjectCreateRequest
 from app.schemas.task import TaskCreateRequest
-from app.schemas.workflow import WorkflowRunCreateRequest
+from app.schemas.workflow import WorkflowAction, WorkflowRunCreateRequest
 from app.services import project_service, task_service
 from app.services.audit_service import record_audit_log
 from app.workflows.engine import start_workflow
@@ -323,15 +323,40 @@ def seed_demo(db: Session) -> SeedSummary:
         .first()
     )
     if existing_low_run is None:
+        # A low-risk action: the gate lets it through without a human.
         start_workflow(
             db,
             agent_actor,
             WorkflowRunCreateRequest(
                 workflow_type="task_execution_with_approval",
                 task_id=triage_task.id,
-                risk_level=RiskLevel.LOW,
-                action_summary="Execute low-risk support triage prompt benchmark",
+                action=WorkflowAction(
+                    tool="update_task_status",
+                    arguments={"task_id": str(triage_task.id), "status": "in_progress"},
+                ),
+                action_summary="Start the support triage benchmark",
                 input_json={"dataset": "support_tickets_sample_250"},
+            ),
+        )
+        workflows_triggered += 1
+
+    existing_status_run = (
+        db.query(WorkflowRun)
+        .filter(WorkflowRun.workflow_type == "project_launch_review")
+        .first()
+    )
+    if existing_status_run is None:
+        # A high-risk action: nothing changes until a human approves it.
+        start_workflow(
+            db,
+            agent_actor,
+            WorkflowRunCreateRequest(
+                workflow_type="project_launch_review",
+                action=WorkflowAction(
+                    tool="set_project_status",
+                    arguments={"project_id": str(support_proj.id), "status": "paused"},
+                ),
+                action_summary="Pause the rollout until the SLA matrix is signed off",
             ),
         )
         workflows_triggered += 1

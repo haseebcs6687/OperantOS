@@ -50,6 +50,8 @@ class Actor:
     id: UUID
     name: str
     role_or_scopes: str | list[str]
+    # Set only while the server runs an action that a human approved.
+    approval_id: UUID | None = None
 
     def has_scope(self, required_scope: str) -> bool:
         """Check whether this actor possesses the requested RBAC/permission scope."""

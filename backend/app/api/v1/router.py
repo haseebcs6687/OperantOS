@@ -12,6 +12,7 @@ from app.api.v1 import (
     projects,
     tasks,
     tools,
+    users,
     workflows,
 )
 from app.core.security import Actor
@@ -24,10 +25,12 @@ def whoami(actor: Actor = Depends(get_current_actor)) -> dict[str, Any]:
     """Return the authenticated human or agent identity."""
     data = asdict(actor)
     data["id"] = str(actor.id)
+    data.pop("approval_id")
     return data
 
 
 api_router.include_router(auth.router)
+api_router.include_router(users.router)
 api_router.include_router(agents.router)
 api_router.include_router(projects.router)
 api_router.include_router(tasks.router)
