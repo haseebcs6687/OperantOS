@@ -158,7 +158,7 @@ export default function LoginPage() {
               </div>
               {mode === "register" && (
                 <p className="mt-1 text-[11px] text-[#6B7280]">
-                  First registered account becomes <code className="font-mono">admin</code>; subsequent accounts default to <code className="font-mono">operator</code>.
+                  First registered account becomes <code className="font-mono">admin</code>; later sign-ups are read-only <code className="font-mono">viewer</code> accounts until an admin changes the role.
                 </p>
               )}
             </div>

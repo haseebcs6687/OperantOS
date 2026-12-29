@@ -1,6 +1,6 @@
 # OperantOS Architecture
 
-OperantOS is designed around a single core invariant: **humans and AI agents are distinct, authenticated principals operating the exact same control plane**. Agents do not bypass business validation, RBAC permissions, approval gates, or audit logging through ad-hoc scripts.
+Humans and AI agents are distinct, authenticated principals using the same control plane. Agents reach it over REST, directly or through the MCP server, so validation, scopes, the approval rule and the audit log apply to every route in.
 
 ---
 
@@ -10,7 +10,8 @@ OperantOS is designed around a single core invariant: **humans and AI agents are
 flowchart TB
     subgraph Clients["Clients & Actors"]
         UI["Human Operator UI (Next.js 15)"]
-        Agents["Authorized AI Agents (API Keys / Tool Clients)"]
+        Agents["AI Agents (REST tool clients)"]
+        MCP["MCP clients via app/mcp_server.py"]
     end
 
     subgraph API["FastAPI Control Plane"]
@@ -32,6 +33,7 @@ flowchart TB
 
     UI -->|"Bearer JWT"| Auth
     Agents -->|"X-Agent-API-Key"| Auth
+    MCP -->|"X-Agent-API-Key"| Auth
     Auth --> RBAC
     RBAC --> Services
     RBAC --> Tools
@@ -61,14 +63,17 @@ flowchart TB
 - Only `api_key_prefix` (for display) and the SHA-256 hex digest (`api_key_hash`) are stored in PostgreSQL.
 - Verification uses `hmac.compare_digest` and rejects `suspended` or `revoked` agents immediately (`401 Unauthorized`).
 
-### 3. Human-Only HITL Approval Gate (`403 Forbidden` for Agents)
-- Sensitive workflows (`medium` or `high` risk, or `requires_approval=True`) pause at the `approval_gate` node in `backend/app/workflows/engine.py`, persisting full LangGraph state in `workflow_runs.state_json` and creating a `pending` `ApprovalRequest`.
-- `POST /api/v1/approvals/{approval_id}/decide` explicitly verifies `actor.actor_type == "human"` and `approvals:decide` scope.
-- Any agent attempting to approve or reject its own (or another agent's) approval request is blocked with **`403 Forbidden`**, and an `approval.decision_denied` record is appended to `audit_logs`.
+### 3. Approval gate (`backend/app/workflows/engine.py`)
+- The server computes the risk of a run: the tool's risk when an action is attached; otherwise at least `medium` for an agent. A caller can raise it, not lower it.
+- The action's arguments are validated when the run is requested and stored on the `ApprovalRequest`, with a summary written by the server. On approval those stored arguments are executed as the requester, after re-checking that the requester is still active and still holds the scope.
+- A failed action marks the run `failed`; rejection runs nothing.
+- While a decision is pending the task cannot be edited (`409`), and each request is claimed with a conditional update so it is decided once.
+- `POST /api/v1/approvals/{id}/decide` requires a human with `approvals:decide`; attempts by agents are refused and audited.
+- Agents cannot change a project's status directly, by tool or REST.
 
-### 4. Immutable Append-Only Audit Trail
-- All state changes, agent lifecycle actions, tool executions, and approval decisions call `record_audit_log(...)` inside `backend/app/services/audit_service.py`.
-- `AuditLog` registers SQLAlchemy `before_update` and `before_delete` event hooks that raise `ValueError`, blocking ORM mutations or deletions at runtime.
+### 4. Append-only audit trail
+- State changes, agent lifecycle actions, tool executions and approval decisions call `record_audit_log(...)`.
+- ORM hooks reject edits to loaded rows, and database triggers (migration `20261229_0003`) reject `UPDATE`, `DELETE` and, on PostgreSQL, `TRUNCATE` from any query. A database owner can still remove the triggers.
 
 ### 5. Resilient Event Bus
 - `backend/app/services/event_service.py` publishes structured JSON events to Redis (`operantos:events` PubSub and `operantos:recent_events` capped list) using short socket timeouts and catching `RedisError` gracefully so offline Redis never crashes API or workflow execution.

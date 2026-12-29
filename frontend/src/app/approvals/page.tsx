@@ -12,7 +12,8 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { useOperatingMode } from "@/components/OperatingModeContext";
 import { StatusBadge } from "@/components/StatusBadge";
-import { api, ApiError } from "@/lib/api";
+import { LoadError } from "@/components/LoadError";
+import { api, ApiError, getStoredUser } from "@/lib/api";
 import type { ApprovalRequest } from "@/lib/types";
 
 export default function ApprovalsPage() {
@@ -24,6 +25,8 @@ export default function ApprovalsPage() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [canDecide, setCanDecide] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -31,23 +34,21 @@ export default function ApprovalsPage() {
 
   async function loadApprovals(filter = statusFilter) {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const items = await api.approvals.list({
         status: filter || undefined,
       });
       setApprovals(items);
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text:
-          err instanceof ApiError ? err.detail : "Failed to load approvals.",
-      });
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
+    setCanDecide(getStoredUser()?.role !== "viewer");
     loadApprovals();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,10 +64,17 @@ export default function ApprovalsPage() {
         decision,
         decision_note: notes[approvalId] || undefined,
       });
-      setFeedback({
-        type: "success",
-        text: `Request ${res.status}. Linked workflow resumed -> ${res.workflow_run_status}.`,
-      });
+      setFeedback(
+        res.workflow_run_status === "failed"
+          ? {
+              type: "error",
+              text: "Approved, but the action failed and nothing was changed. See Workflows for the reason.",
+            }
+          : {
+              type: "success",
+              text: `Request ${res.status}. Workflow is now ${res.workflow_run_status}.`,
+            }
+      );
       await loadApprovals();
     } catch (err) {
       setFeedback({
@@ -149,6 +157,8 @@ export default function ApprovalsPage() {
           <div className="tactile-card rounded-xl p-8 text-center text-sm text-[#6B7280]">
             Loading approval requests...
           </div>
+        ) : loadFailed ? (
+          <LoadError what="approval requests" onRetry={() => loadApprovals()} />
         ) : approvals.length === 0 ? (
           <div className="tactile-card rounded-xl p-10 text-center">
             <ShieldCheck className="mx-auto h-8 w-8 text-[#9CA3AF]" />
@@ -165,6 +175,12 @@ export default function ApprovalsPage() {
             {approvals.map((item) => {
               const isExpanded = !!expandedIds[item.id];
               const isPending = item.status === "pending";
+              const details = item.payload_json as {
+                requester_name?: string;
+                requester_note?: string | null;
+                task_title?: string | null;
+                action?: { tool: string; arguments: Record<string, unknown> } | null;
+              };
               return (
                 <div
                   key={item.id}
@@ -178,18 +194,40 @@ export default function ApprovalsPage() {
                         <StatusBadge value={item.risk_level} uppercase />
                         <StatusBadge value={item.status} />
                         <StatusBadge value={item.requested_by_type} />
-                        <span className="font-mono text-[11px] text-[#6B7280]">
-                          run: {item.workflow_run_id}
-                        </span>
+                        {mode === "agent" && (
+                          <span className="break-all font-mono text-[11px] text-[#6B7280]">
+                            run: {item.workflow_run_id}
+                          </span>
+                        )}
                       </div>
                       <h3 className="text-base font-semibold text-[#111827]">
                         {item.action_summary}
                       </h3>
-                      <p className="font-mono text-[11px] text-[#6B7280]">
-                        Requested {new Date(item.created_at).toLocaleString()}
-                        {item.requested_by_id
-                          ? ` · requester_id: ${item.requested_by_id}`
-                          : ""}
+                      <dl className="space-y-1 text-xs text-[#6B7280]">
+                        {details.task_title && (
+                          <div>
+                            <dt className="inline font-medium text-[#111827]">Task: </dt>
+                            <dd className="inline">{details.task_title}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt className="inline font-medium text-[#111827]">Runs on approval: </dt>
+                          <dd className="inline break-all font-mono">
+                            {details.action
+                              ? `${details.action.tool} ${JSON.stringify(details.action.arguments)}`
+                              : "no action, the task is only marked completed"}
+                          </dd>
+                        </div>
+                        {details.requester_note && (
+                          <div>
+                            <dt className="inline font-medium text-[#111827]">Requester&apos;s note (unverified): </dt>
+                            <dd className="inline">{details.requester_note}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      <p className="text-[11px] text-[#6B7280]">
+                        Requested by {details.requester_name ?? item.requested_by_type} ·{" "}
+                        {new Date(item.created_at).toLocaleString()}
                       </p>
                     </div>
 
@@ -213,7 +251,11 @@ export default function ApprovalsPage() {
                     </pre>
                   )}
 
-                  {isPending ? (
+                  {isPending && !canDecide ? (
+                    <div className="mt-4 border-t border-[#E5E7EB] pt-3 text-xs text-[#6B7280]">
+                      Read-only account: an operator or admin decides this request.
+                    </div>
+                  ) : isPending ? (
                     <div className="mt-5 flex flex-col gap-3 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:items-center">
                       <input
                         type="text"

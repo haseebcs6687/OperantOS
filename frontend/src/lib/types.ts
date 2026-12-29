@@ -154,6 +154,7 @@ export interface ToolDefinition {
   name: string;
   description: string;
   required_scope: string;
+  risk_level: RiskLevel | string;
   http_method: string;
   endpoint: string;
   input_schema: Record<string, unknown>;

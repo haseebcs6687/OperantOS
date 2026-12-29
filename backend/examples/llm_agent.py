@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import dataclass, field
 import json
 import os
+from pathlib import Path
 import sys
 from typing import Any, Protocol
 
@@ -176,7 +177,8 @@ async def _main() -> None:
         "OPERANTOS_AGENT_KEY": os.environ["OPERANTOS_AGENT_KEY"],
         "OPERANTOS_API_URL": os.environ.get("OPERANTOS_API_URL", "http://127.0.0.1:8000"),
     }
-    server = StdioServerParameters(command=sys.executable, args=["-m", "app.mcp_server"], env=server_env)
+    server_file = Path(__file__).resolve().parents[1] / "app" / "mcp_server.py"
+    server = StdioServerParameters(command=sys.executable, args=[str(server_file)], env=server_env)
     async with Client(server) as mcp:
         print(await run_agent(args.goal, model, mcp, wait_seconds=args.wait))
 
