@@ -215,7 +215,9 @@ export default function ApprovalsPage() {
                           <dd className="inline break-all font-mono">
                             {details.action
                               ? `${details.action.tool} ${JSON.stringify(details.action.arguments)}`
-                              : "no action, the task is only marked completed"}
+                              : details.task_title
+                                ? "no action, the task is only marked completed"
+                                : "no action, nothing is changed"}
                           </dd>
                         </div>
                         {details.requester_note && (
