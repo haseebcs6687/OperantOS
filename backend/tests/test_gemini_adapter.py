@@ -7,6 +7,7 @@ import asyncio
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
+import time
 
 import pytest
 
@@ -24,8 +25,17 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         Fake.requests.append(json.loads(body))
-        data = json.dumps({"candidates": [{"content": {"role": "model", "parts": [Fake.replies.pop(0)]}, "finishReason": "STOP"}]}).encode()
-        self.send_response(200)
+        reply = Fake.replies.pop(0)
+        if reply == "silent":  # take longer than the client is willing to wait
+            time.sleep(3)
+            self.close_connection = True
+            return
+        if isinstance(reply, int):  # answer with this HTTP error
+            status, payload = reply, {"error": {"code": reply, "message": "busy", "status": "UNAVAILABLE"}}
+        else:
+            status, payload = 200, {"candidates": [{"content": {"role": "model", "parts": [reply]}, "finishReason": "STOP"}]}
+        data = json.dumps(payload).encode()
+        self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -72,3 +82,24 @@ def test_tools_are_declared_and_results_go_back(fake_gemini):
     sent_back = fake_gemini.requests[1]["contents"][-1]["parts"][0]["functionResponse"]
     assert sent_back["name"] == "list_projects" and sent_back["id"] == "c1"
     assert sent_back["response"] == {"result": [{"name": "Rollout"}]}
+
+
+def test_a_busy_model_is_retried(fake_gemini):
+    fake_gemini.replies = [503, {"text": "done"}]
+
+    async def scenario():
+        return await GeminiModel("stand-in-key", retry_delay=0.01).start("hello", [])
+
+    assert asyncio.run(scenario()).text == "done"
+    assert len(fake_gemini.requests) == 2
+
+
+def test_a_silent_request_times_out_and_is_retried(fake_gemini):
+    fake_gemini.replies = ["silent", {"text": "done"}]
+
+    async def scenario():
+        model = GeminiModel("stand-in-key", retry_delay=0.01, timeout=1)
+        return await model.start("hello", [])
+
+    assert asyncio.run(scenario()).text == "done"
+    assert len(fake_gemini.requests) == 2

@@ -1,10 +1,12 @@
 """The MCP server and the example agent, against a real API process over HTTP."""
 import asyncio
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import httpx
@@ -158,3 +160,40 @@ def test_agent_reports_honestly_when_nobody_answers(workspace):
     assert "nothing has changed" in model.seen[-1]["note"]
     assert workspace["status"](project) == "active"
     workspace["decide"]("rejected")  # leave no pending request behind
+
+
+class RefusingGemini(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        data = b'{"error": {"code": 400, "message": "API key not valid", "status": "INVALID_ARGUMENT"}}'
+        self.send_response(400)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+def test_command_line_explains_an_api_error_without_a_traceback(workspace):
+    pytest.importorskip("google.genai")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), RefusingGemini)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env = {
+        **os.environ,
+        "GEMINI_API_KEY": "stand-in-key",
+        "OPERANTOS_AGENT_KEY": workspace["key"],
+        "OPERANTOS_API_URL": workspace["url"],
+        "GOOGLE_GEMINI_BASE_URL": f"http://127.0.0.1:{server.server_port}",
+    }
+    env.pop("GOOGLE_API_KEY", None)
+    try:
+        done = subprocess.run([sys.executable, "-m", "examples.llm_agent", "hello"],
+                              cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=120)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert done.returncode == 1
+    assert "Gemini API error 400 INVALID_ARGUMENT: API key not valid" in done.stderr
+    assert "Traceback" not in done.stderr

@@ -50,10 +50,26 @@ class Model(Protocol):
 
 
 class GeminiModel:
-    def __init__(self, api_key: str, model: str = DEFAULT_MODEL):
+    def __init__(
+        self,
+        api_key: str,
+        model: str = DEFAULT_MODEL,
+        retry_delay: float = 2.0,
+        timeout: float = 60.0,
+    ):
         from google import genai
+        from google.genai import types
 
-        self._client = genai.Client(api_key=api_key)
+        # By default the SDK neither retries nor gives up on a silent request. "High
+        # demand" 503s are common, and a request can hang without any answer.
+        retry = types.HttpRetryOptions(
+            attempts=5,
+            initial_delay=retry_delay,
+            max_delay=30,
+            http_status_codes=[429, 500, 502, 503, 504],
+        )
+        options = types.HttpOptions(retry_options=retry, timeout=int(timeout * 1000))  # ms
+        self._client = genai.Client(api_key=api_key, http_options=options)
         self._model = model
         self._chat = None
 
@@ -179,8 +195,31 @@ async def _main() -> None:
     }
     server_file = Path(__file__).resolve().parents[1] / "app" / "mcp_server.py"
     server = StdioServerParameters(command=sys.executable, args=[str(server_file)], env=server_env)
+    from google.genai import errors
+    import httpx
+
+    network_errors: tuple[type[Exception], ...] = (httpx.HTTPError, TimeoutError, ConnectionError)
+    try:  # the SDK uses aiohttp instead of httpx when it is installed
+        import aiohttp
+
+        network_errors += (aiohttp.ClientError,)
+    except ImportError:
+        pass
+
+    failure = None
     async with Client(server) as mcp:
-        print(await run_agent(args.goal, model, mcp, wait_seconds=args.wait))
+        try:
+            print(await run_agent(args.goal, model, mcp, wait_seconds=args.wait))
+        except errors.APIError as exc:
+            # Caught inside the client block, where it is not yet wrapped in a task group.
+            failure = f"Gemini API error {exc.code} {exc.status}: {exc.message}"
+        except network_errors as exc:
+            failure = f"No answer from Gemini ({type(exc).__name__}) {exc}".rstrip()
+    if failure:
+        sys.exit(
+            f"{failure}\nThe agent stopped. Steps listed above did happen; a request that "
+            "is waiting for approval stays in the Approvals Inbox."
+        )
 
 
 if __name__ == "__main__":

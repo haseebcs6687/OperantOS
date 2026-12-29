@@ -106,12 +106,14 @@ async function apiFetch<T>(
   });
 
   if (response.status === 401 && !skipAuthRedirect && !agentApiKey) {
+    const hadSession = getStoredToken() !== null;
     clearStoredAuth();
     if (
       typeof window !== "undefined" &&
       !window.location.pathname.startsWith("/login")
     ) {
-      window.location.href = "/login";
+      // Say why: otherwise a click that was refused just looks like it worked.
+      window.location.href = hadSession ? "/login?session=expired" : "/login";
     }
   }
 
