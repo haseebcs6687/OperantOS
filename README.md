@@ -189,7 +189,18 @@ export OPERANTOS_AGENT_KEY=op_agent_...
 python -m examples.llm_agent "Pause the AI Customer Support Rollout project"
 ```
 
-It stops at the approval gate and waits while you decide in the Approvals Inbox. `GEMINI_MODEL` overrides the default (`gemini-3.8-flash`).
+It stops at the approval gate and waits while you decide in the Approvals Inbox (`--wait` sets how long, 600 seconds by default). `GEMINI_MODEL` overrides the default (`gemini-3.8-flash`). Busy or silent requests are retried.
+
+#### One real run (29 December 2026)
+
+One task ("pause the Q4 project") on the seeded demo data, once per model:
+
+| Model | What happened |
+|---|---|
+| `gemini-3.8-flash` | Accepted the tool schemas, listed the projects, requested the pause as a workflow action and waited. One reply took about six minutes, and the closing summary failed with `503 UNAVAILABLE`. |
+| `gemini-3.5-flash-lite` | Listed the projects, made the same request, waited 15 minutes and reported it as still pending. |
+
+A person approved the second request afterwards and the server paused the project. The agent had already stopped by then, so a real model receiving the approval while waiting has not been observed. One task is not an evaluation of how well a model plans.
 
 ---
 
@@ -222,7 +233,7 @@ cd ../frontend
 npm run build
 ```
 
-The tests cover the gate from the attacker's side (lowering risk, editing a pending task, self-registration, weak keys, double decisions), run the real MCP server against a running API, and drive the agent loop with a scripted model. The Gemini adapter is checked against a local stand-in: **no test calls the real model**, so how well an LLM plans these tasks is not measured here. CI runs the suite with PostgreSQL 16 and Redis 7, and builds the frontend.
+The tests cover the gate from the attacker's side (lowering risk, editing a pending task, self-registration, weak keys, double decisions), run the real MCP server against a running API, and drive the agent loop with a scripted model. The Gemini adapter is checked against a local stand-in: **no test calls the real model**, so how well an LLM plans these tasks is not measured here (see the one real run above). CI runs the suite with PostgreSQL 16 and Redis 7, and builds the frontend.
 
 ---
 
